@@ -1,0 +1,61 @@
+name: Build LMB (ZH-CN + RX 6000 Fix)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-zh-rx6000.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Merge PR #628 (RX 6000 fix) and PR #590 (Simplified Chinese UI)
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git fetch https://github.com/larp-more-better/larp-more-better.git pull/628/head:pr-628
+          git merge --no-edit pr-628
+
+          git fetch https://github.com/larp-more-better/larp-more-better.git pull/590/head:pr-590
+          git merge --no-edit pr-590
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.98.1
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build larp-launcher.exe (Simplified Chinese)
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path launcher/Cargo.toml --bin larp-launcher
+
+      - name: Build larp.exe (x86-64-v3 + RX 6000 fix + Simplified Chinese F10/F9)
+        shell: pwsh
+        env:
+          RUSTFLAGS: "-C target-cpu=x86-64-v3"
+        run: |
+          cargo build --release --bin larp
+
+      - name: Stage output files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item launcher/target/release/larp-launcher.exe dist/larp-launcher.exe
+          Copy-Item target/release/larp.exe dist/larp.exe
+          Get-Item dist/* | Select-Object Name, Length
+
+      - name: Upload built binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: lmb-zh-rx6000-win64
+          path: dist/
+          retention-days: 7

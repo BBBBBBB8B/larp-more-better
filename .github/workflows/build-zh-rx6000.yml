@@ -42,6 +42,7 @@ jobs:
         shell: pwsh
         env:
           RUSTFLAGS: "-C target-cpu=x86-64-v3"
+          CC: "cl"
         run: |
           cargo build --release --bin larp
 
